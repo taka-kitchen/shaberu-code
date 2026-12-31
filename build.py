@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import shutil
+import subprocess
 import sys
 import urllib.request
 import zipfile
@@ -19,6 +20,7 @@ BUILD = os.path.join(HERE, "build")
 DIST = os.path.join(HERE, "dist")
 NAME = f"ShaberuCode_v{VERSION}"
 OUT = os.path.join(DIST, NAME)
+README = "はじめにお読みください.txt"
 WORDS_FILE = os.path.join(HERE, "local", "private_words.txt")
 
 
@@ -50,10 +52,20 @@ def assemble(python_zip):
     for name in sorted(os.listdir(os.path.join(HERE, "package"))):
         sub = ".claude-plugin" if name == "marketplace.json" else ""
         shutil.copy(os.path.join(HERE, "package", name), os.path.join(OUT, sub, name))
+    copy_text("LICENSE", "LICENSE.txt")
+    copy_text(os.path.join("package", README), README)
     with zipfile.ZipFile(python_zip) as z:
         z.extractall(os.path.join(plugin, "python"))
     os.makedirs(os.path.join(plugin, "licenses"))
     shutil.copy(os.path.join(plugin, "python", "LICENSE.txt"), os.path.join(plugin, "licenses", "Python_LICENSE.txt"))
+
+
+def copy_text(src, dst):
+    """古いメモ帳でも文字化けしないように、BOMと改行(CRLF)を付けて写す。"""
+    with open(os.path.join(HERE, src), encoding="utf-8") as f:
+        text = f.read()
+    with open(os.path.join(OUT, dst), "w", encoding="utf-8-sig", newline="\r\n") as f:
+        f.write(text)
 
 
 def files_in(folder):
@@ -62,8 +74,15 @@ def files_in(folder):
             yield os.path.join(base, name)
 
 
+def git(*args):
+    return subprocess.run(
+        ["git", "-c", "core.quotepath=off", *args], cwd=HERE, capture_output=True, encoding="utf-8", errors="replace"
+    ).stdout
+
+
 def private_hits():
-    """個人情報の言葉が入っているファイルを返す。公式のPython本体は、ハッシュ値を確かめたので見ない。"""
+    """個人情報の言葉が入っている場所を返す(zipの中身、公開するソース、gitの履歴)。
+    公式のPython本体は、ハッシュ値を確かめたので見ない。"""
     with open(WORDS_FILE, encoding="utf-8") as f:
         words = [w for w in f.read().splitlines() if w.strip() and not w.startswith("#")]
     if not words:
@@ -78,6 +97,16 @@ def private_hits():
             m = pattern.search(rel) or pattern.search(f.read())
         if m:
             hits.append(f"{rel}: {m.group(0)}")
+    for rel in git("ls-files", "--cached", "--others", "--exclude-standard").splitlines():
+        path = os.path.join(HERE, rel)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                m = pattern.search(rel) or pattern.search(f.read())
+            if m:
+                hits.append(f"ソース {rel}: {m.group(0)}")
+    m = pattern.search(git("log", "-p", "--all", "--format=%H %an %ae %cn %ce%n%B"))
+    if m:
+        hits.append(f"gitの履歴: {m.group(0)}")
     return hits
 
 
