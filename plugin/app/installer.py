@@ -6,9 +6,11 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
+import config  # noqa: E402
 import speech  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(_HERE))  # 解凍したフォルダ
@@ -43,7 +45,9 @@ def claude(exe, *args):
 
 def fail(what, out):
     print(f"\n{what}に失敗しました。Claude Code の表示は次のとおりです。\n")
-    print(out)
+    print(out or "(表示なし)")
+    print("\nClaude Code をすべて閉じてから、もう一度お試しください。")
+    print("直らないときは、Claude Code を新しい版にしてからお試しください。")
     return 1
 
 
@@ -85,12 +89,37 @@ def install(exe):
     return 0
 
 
+def delete_data():
+    """データフォルダから、このツールが作ったものだけを消す。全部消えたらTrue。"""
+    if not os.path.isdir(config.DATA_DIR):
+        return True
+    speech.stop_speech()
+    time.sleep(0.5)  # 読み上げ中のワーカーが止まるのを待つ
+    shutil.rmtree(speech.CACHE_DIR, ignore_errors=True)
+    for name in os.listdir(config.DATA_DIR):
+        if name.startswith(("settings.json", "state.json", "state.lock", "engine.lock", "debug.log")):
+            speech._remove(os.path.join(config.DATA_DIR, name))
+    try:
+        os.rmdir(config.DATA_DIR)
+    except OSError:
+        return False
+    return True
+
+
 def uninstall(exe):
     print("シャベルコードを解除しています...")
     ok, out = remove(exe)
     if not ok:
         return fail("解除", out)
-    print("解除できました。Claude Code を開き直してください。")
+    print("解除できました。Claude Code を開き直してください。\n")
+    try:
+        answer = input("声や速さなどの設定も削除しますか? 削除するなら y、残すなら そのまま Enter: ")
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() in ("y", "y"):
+        print("設定を削除しました。" if delete_data() else f"一部を削除できませんでした: {config.DATA_DIR}")
+    else:
+        print("設定は残しました。")
     return 0
 
 

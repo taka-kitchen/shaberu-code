@@ -23,6 +23,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # 埋め込み版Pythonは自動で足さない
 import config  # noqa: E402
+import styles  # noqa: E402
 
 # localhost だとIPv6を先に試して約2秒遅れるので、127.0.0.1 を直接使う
 HOST = "http://127.0.0.1:50021"
@@ -236,6 +237,25 @@ def ensure_engine(auto_start=True, wait=ENGINE_WAIT_SECONDS):
     return False
 
 
+def fetch_speakers():
+    """声の一覧 [(キャラ名, [(スタイル名, 番号), ...]), ...] を返す。歌声用は除く。取れなければ空。"""
+    try:
+        with urllib.request.urlopen(f"{HOST}/speakers", timeout=5) as res:
+            speakers = json.loads(res.read().decode("utf-8"))
+        out = []
+        for sp in speakers:
+            talk = [
+                (st["name"], int(st["id"]))
+                for st in sp["styles"]
+                if st.get("type", "talk") in ("talk", "streaming_talk")
+            ]
+            if talk:
+                out.append((sp["name"], talk))
+        return out
+    except Exception:
+        return []
+
+
 # ---------- 合成 ----------
 
 def _post(url, data=None):
@@ -280,10 +300,10 @@ def split_sentences(text):
     return [p.strip() for p in re.split(r"(?<=[。!?!?\n])", text) if p.strip()]
 
 
-def gen_wavs(text, voice, max_seconds, stop=None):
+def gen_wavs(text, voice, max_seconds, stop=None, style="none"):
     """1文ずつ合成して、できた順に渡す。合計が上限を超える文で止め、締めの一言を付ける。"""
     total = 0.0
-    for s in split_sentences(text):
+    for s in styles.add_endings(split_sentences(text), style):
         if stop is not None and stop.is_set():
             return
         wav = synthesize(s, voice)
@@ -327,15 +347,16 @@ def play(wav_bytes, seq=None):
         _remove(path)
 
 
-def run(text, seq=None, max_seconds=MAX_SECONDS, t0=None):
-    """別スレッドで次の文を合成しながら、できた文から順に再生する。最後まで読めたらTrue。"""
+def run(text, seq=None, max_seconds=MAX_SECONDS, t0=None, style="none"):
+    """別スレッドで次の文を合成しながら、できた文から順に再生する。最後まで読めたらTrue。
+    style を渡すと、ときどき語尾を足す。"""
     settings = config.load()
     ready, stop, failed = queue.Queue(), threading.Event(), []
 
     def producer():
         try:
             if ensure_engine(settings["auto_start_engine"]):
-                for wav in gen_wavs(text, settings, max_seconds, stop):
+                for wav in gen_wavs(text, settings, max_seconds, stop, style):
                     ready.put(wav)
             else:
                 failed.append("engine")
@@ -370,8 +391,8 @@ def run(text, seq=None, max_seconds=MAX_SECONDS, t0=None):
             return False
 
 
-def speak(text, tool=None, t0=None):
-    """読み上げを予約して、すぐ戻る。tool は許可の確認・質問のときの道具の印。"""
+def speak(text, tool=None, t0=None, style="none"):
+    """読み上げを予約して、すぐ戻る。tool は許可の確認・質問のときの道具の印。style は語尾の系統。"""
     text = text.replace("\x00", "").strip()
     if not text:
         return
@@ -381,7 +402,7 @@ def speak(text, tool=None, t0=None):
         return
     limit = PERMISSION_MAX_SECONDS if tool else MAX_SECONDS
     subprocess.Popen(
-        [sys.executable, os.path.abspath(__file__), str(seq), str(limit), repr(t0 or time.time()), text[:4000]],
+        [sys.executable, os.path.abspath(__file__), str(seq), str(limit), repr(t0 or time.time()), style, text[:4000]],
         cwd=config.DATA_DIR,  # 作業中のフォルダをつかんだままにしない
         creationflags=DETACHED,
         stdin=subprocess.DEVNULL,
@@ -390,5 +411,5 @@ def speak(text, tool=None, t0=None):
     )
 
 
-if __name__ == "__main__":  # ワーカー: 通し番号 上限秒 開始時刻 文
-    run(sys.argv[4], int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]))
+if __name__ == "__main__":  # ワーカー: 通し番号 上限秒 開始時刻 系統 文
+    run(sys.argv[5], int(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3]), sys.argv[4])

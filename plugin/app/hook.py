@@ -40,7 +40,9 @@ def main(kind):
             sys.stdout.reconfigure(encoding="utf-8")
             print(styles.session_prompt(settings["style"]))
     elif kind == "done" and scenes["done"]:
-        speech.speak(texts.done_text(event, settings["summary"]), t0=T0)
+        text = texts.done_text(event, settings["summary"])
+        style = "none" if text == texts.DONE_TEXT else settings["style"]  # 固定の一言には語尾を付けない
+        speech.speak(text, t0=T0, style=style)
     elif kind == "idle" and scenes["idle"]:
         speech.speak(texts.IDLE_TEXT, t0=T0)
     elif kind == "permission":

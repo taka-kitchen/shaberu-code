@@ -16,6 +16,8 @@ _TMP = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["LOCALAPPDATA"] = _TMP.name  # 本物の設定と状態に触らない
 sys.path.insert(0, APP)
 import config  # noqa: E402
+import installer  # noqa: E402
+import menu  # noqa: E402
 import speech  # noqa: E402
 import styles  # noqa: E402
 import texts  # noqa: E402
@@ -76,6 +78,15 @@ class Config(unittest.TestCase):
         self.assertEqual((c["speaker"], c["speed"], c["volume"], c["style"]), (3, 1.5, 1.0, "none"))
         self.assertEqual(c["scenes"], {"done": False, "permission": True, "question": True, "idle": True})
         self.assertEqual(config.normalize([]), config.DEFAULTS)
+        self.assertEqual(config.normalize({"speed": 1.3})["speed"], 1.25)
+
+    def test_save_and_broken_file(self):
+        self.addCleanup(speech._remove, config.SETTINGS_FILE)
+        config.save({"speaker": 8})
+        self.assertEqual(config.load()["speaker"], 8)
+        with open(config.SETTINGS_FILE, "w") as f:
+            f.write("{こわれた")
+        self.assertEqual(config.load(), config.DEFAULTS)
 
 
 class State(unittest.TestCase):
@@ -211,6 +222,113 @@ class Hook(unittest.TestCase):
                 with self.subTest(kind=kind, data=data):
                     r = self.call(kind, data)
                     self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+
+
+class Styles(unittest.TestCase):
+    def test_endings(self):
+        with mock.patch.object(styles, "ENDING_PROB", 1):
+            for style in ("frank", "playful"):
+                for text in ("できたよ。", "いい?", "やった!", "終わりました。", ""):
+                    self.assertEqual(styles.add_ending(text, style), text)
+                for _ in range(20):
+                    out = styles.add_ending("直した。", style)
+                    self.assertIn(out, ["直した" + e for e in styles.ENDINGS[style]])
+                    self.assertNotIn("のだ", styles.add_ending("完成だ。", style))
+            self.assertEqual(styles.add_endings(["直した。"], "none"), ["直した。"])
+            out = styles.add_endings(["直しました。", "問題ありません。"], "serious")
+            self.assertEqual(out[:2], ["直しました。", "問題ありません。"])
+            self.assertIn(out[2], styles.SERIOUS_CLOSINGS)
+
+    def test_prompt_follows_style(self):
+        self.assertEqual(len({styles.session_prompt(k) for k in config.STYLES}), 4)
+
+
+class Menu(unittest.TestCase):
+    SPEAKERS = [("甲", [("ふつう", 10), ("元気", 11)]), ("乙", [("ふつう", 20)])]
+
+    def setUp(self):
+        speech._remove(config.SETTINGS_FILE)
+        self.addCleanup(speech._remove, config.SETTINGS_FILE)
+
+    def play(self, *keys, speakers=SPEAKERS):
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch("builtins.input", side_effect=[*keys, EOFError]), mock.patch("sys.stdout", out), \
+                mock.patch.object(speech, "engine_alive", return_value=bool(speakers)), \
+                mock.patch.object(speech, "find_engine_exe", return_value=None), \
+                mock.patch.object(speech, "fetch_speakers", return_value=speakers), \
+                mock.patch.object(speech, "run", return_value=True) as self.run_mock:
+            self.assertEqual(menu.main(), 0)
+        out.flush()
+        return out.buffer.getvalue().decode("utf-8")
+
+    def test_every_item(self):
+        text = self.play("1", "1", "2", "2", "5", "3", "3", "4", "4", "5", "1", "4", "0", "6", "7", "8", "0")
+        self.assertEqual(config.load(), {
+            "version": 1, "speaker": 11, "speed": 1.5, "volume": 0.5, "style": "playful",
+            "scenes": {"done": False, "permission": True, "question": True, "idle": False},
+            "summary": False, "auto_start_engine": False,
+        })
+        self.assertIn("VOICEVOX:甲", text)
+        self.assertIn("次に始める会話", text)
+        self.run_mock.assert_called_once()
+
+    def test_wrong_keys_and_back(self):
+        self.play("9", "x", "", "1", "99", "0", "2", "", "0")
+        self.assertEqual(config.load(), config.DEFAULTS)
+
+    def test_no_engine(self):
+        self.assertIn("VOICEVOXを起動してから", self.play("1", "0", speakers=[]))
+
+
+class Installer(unittest.TestCase):
+    """claude の代わりに、登録の有無だけを覚える偽物を使う。"""
+
+    def go(self, action, installed, market, broken=None, answer=""):
+        calls = []
+        state = {"p": installed, "m": market}
+
+        def fake(exe, *args):
+            calls.append(args)
+            if args[:2] == broken:
+                return False, "BROKEN"
+            if args == ("list",):
+                return True, installer.PLUGIN if state["p"] else ""
+            if args == ("marketplace", "list"):
+                return True, installer.MARKET if state["m"] else ""
+            return True, ""
+
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        with mock.patch.object(installer, "claude", fake), mock.patch.object(installer, "find_claude", return_value="c"), \
+                mock.patch.object(speech, "run", return_value=True), mock.patch("builtins.input", return_value=answer), \
+                mock.patch("sys.stdout", out):
+            code = installer.main(action)
+        out.flush()
+        return code, [c for c in calls if c[-1] != "list"], out.buffer.getvalue().decode("utf-8")
+
+    def test_install(self):
+        add = [("marketplace", "add", installer.ROOT), ("install", installer.PLUGIN)]
+        gone = [("uninstall", installer.PLUGIN), ("marketplace", "remove", installer.MARKET)]
+        self.assertEqual(self.go("install", False, False)[:2], (0, add))
+        self.assertEqual(self.go("install", True, True)[:2], (0, gone + add))
+
+    def test_failure_is_shown(self):
+        code, _, text = self.go("install", False, False, broken=("install", installer.PLUGIN))
+        self.assertEqual(code, 1)
+        self.assertIn("BROKEN", text)
+
+    def test_uninstall_keeps_or_deletes_settings(self):
+        config.save({"speed": 2.0})
+        other = os.path.join(config.DATA_DIR, "other.txt")
+        self.assertEqual(self.go("uninstall", True, True)[0], 0)
+        self.assertEqual(config.load()["speed"], 2.0)
+        with open(other, "w"):
+            pass
+        self.go("uninstall", False, False, answer="y")
+        self.assertEqual(os.listdir(config.DATA_DIR), ["other.txt"])  # 知らないファイルは消さない
+        os.remove(other)
+        self.assertTrue(installer.delete_data())
+        self.assertFalse(os.path.exists(config.DATA_DIR))
+        os.makedirs(config.DATA_DIR)
 
 
 if __name__ == "__main__":
