@@ -1,0 +1,8 @@
+{
+  "name": "shaberu-code",
+  "version": "1.0.0",
+  "description": "Claude Codeの返答や許可待ちを、VOICEVOXの声で知らせる",
+  "author": {
+    "name": "タカのキッチン"
+  }
+}

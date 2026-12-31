@@ -1,0 +1,13 @@
+{
+  "name": "taka-kitchen",
+  "owner": {
+    "name": "タカのキッチン"
+  },
+  "plugins": [
+    {
+      "name": "shaberu-code",
+      "source": "./plugin",
+      "description": "Claude Codeの返答や許可待ちを、VOICEVOXの声で知らせる"
+    }
+  ]
+}

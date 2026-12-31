@@ -1,0 +1,90 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "session"
+            ]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "done"
+            ]
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "permission"
+            ]
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "idle"
+            ]
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "tool-end"
+            ],
+            "async": true
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/python/python.exe",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/app/hook.py",
+              "prompt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

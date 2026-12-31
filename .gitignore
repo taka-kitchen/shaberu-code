@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.pyc
+# 配布物と、作るときに取ってくるもの
+dist/
+build/
+# このPCの中だけで使うもの(公開しない)
+docs/
+CLAUDE.md
+local/
