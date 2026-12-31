@@ -238,7 +238,7 @@ def question_text(event):
     parts = []
     for i, q in enumerate(qs):
         text = str(q.get("question", "")).strip()
-        if text[-1:] not in "。!?!?":
+        if text[-1:] not in "。！？!?":
             text += "。"
         labels = [str(o.get("label", "")).strip() for o in q.get("options") or [] if isinstance(o, dict)]
         labels = [x for x in labels if x]

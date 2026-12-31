@@ -25,7 +25,7 @@ _TONES = {
 
 def add_ending(sentence, style):
     """言い切りの文に、ときどき語尾を足す。"""
-    if style not in ENDINGS or sentence[-1:] in "!?!?":
+    if style not in ENDINGS or sentence[-1:] in "！？!?":
         return sentence
     body = sentence.rstrip("。")
     if not body or body.endswith(_NO_ENDING) or random.random() >= ENDING_PROB:
@@ -37,7 +37,7 @@ def add_ending(sentence, style):
 def add_endings(sentences, style):
     """文の並びに、系統に合わせた語尾や締めを足す。"""
     out = [add_ending(s, style) for s in sentences]
-    if style == "serious" and out and out[-1][-1:] not in "!?!?" and random.random() < ENDING_PROB:
+    if style == "serious" and out and out[-1][-1:] not in "！？!?" and random.random() < ENDING_PROB:
         out.append(random.choice(SERIOUS_CLOSINGS))
     return out
 

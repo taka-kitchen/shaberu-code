@@ -72,6 +72,18 @@ class Texts(unittest.TestCase):
         self.assertTrue(two.startswith("一つ目、") and "二つ目、" in two)
 
 
+class FullWidth(unittest.TestCase):
+    """全角の「！」「？」も、文の終わりとして扱う。"""
+
+    def test_marks(self):
+        q = {"question": "どれ？", "options": [{"label": "青"}]}
+        self.assertEqual(texts.question_text({"tool_input": {"questions": [q]}}), "どれ？選択肢は、青。")
+        self.assertEqual(speech.split_sentences("できた！次は？はい"), ["できた！", "次は？", "はい"])
+        with mock.patch.object(styles, "ENDING_PROB", 1):
+            self.assertEqual(styles.add_ending("直した！", "frank"), "直した！")
+            self.assertEqual(styles.add_endings(["直した！"], "serious"), ["直した！"])
+
+
 class Config(unittest.TestCase):
     def test_bad_values_fall_back_one_by_one(self):
         c = config.normalize({"speaker": "x", "speed": 1.5, "volume": 9, "scenes": {"done": False, "idle": 1}, "style": "?"})
@@ -265,7 +277,7 @@ class Menu(unittest.TestCase):
         return out.buffer.getvalue().decode("utf-8")
 
     def test_every_item(self):
-        text = self.play("1", "1", "2", "2", "5", "3", "3", "4", "4", "5", "1", "4", "0", "6", "7", "8", "0")
+        text = self.play("1", "1", "2", "2", "5", "3", "3", "4", "4", "5", "1", "4", "0", "6", "7", "8", "０")
         self.assertEqual(config.load(), {
             "version": 1, "speaker": 11, "speed": 1.5, "volume": 0.5, "style": "playful",
             "scenes": {"done": False, "permission": True, "question": True, "idle": False},
@@ -326,7 +338,7 @@ class Installer(unittest.TestCase):
         self.assertEqual(config.load()["speed"], 2.0)
         with open(other, "w"):
             pass
-        self.go("uninstall", False, False, answer="y")
+        self.go("uninstall", False, False, answer="ｙ")
         self.assertEqual(os.listdir(config.DATA_DIR), ["other.txt"])  # 知らないファイルは消さない
         os.remove(other)
         self.assertTrue(installer.delete_data())

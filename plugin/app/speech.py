@@ -297,7 +297,7 @@ def duration(wav_bytes):
 
 
 def split_sentences(text):
-    return [p.strip() for p in re.split(r"(?<=[。!?!?\n])", text) if p.strip()]
+    return [p.strip() for p in re.split(r"(?<=[。！？!?\n])", text) if p.strip()]
 
 
 def gen_wavs(text, voice, max_seconds, stop=None, style="none"):

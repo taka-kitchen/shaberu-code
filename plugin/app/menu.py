@@ -21,7 +21,7 @@ def ask(prompt, count):
     """1〜count の番号を聞いて返す。0・空欄は「戻る」で、Noneを返す。"""
     while True:
         text = input(prompt).strip()
-        if text in ("", "0", "0"):
+        if text in ("", "0", "０"):
             return None
         if text.isdecimal() and 1 <= int(text) <= count:
             return int(text)
@@ -144,7 +144,7 @@ def main():
             speakers = speech.fetch_speakers() if speech.engine_alive() else []
             show(config.load(), speakers)
             text = input("番号を入れて Enter: ").strip()
-            if text in ("0", "0"):
+            if text in ("0", "０"):
                 return 0
             if text.isdecimal() and 1 <= int(text) <= 8:
                 try:

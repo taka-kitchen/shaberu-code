@@ -116,7 +116,7 @@ def uninstall(exe):
         answer = input("声や速さなどの設定も削除しますか? 削除するなら y、残すなら そのまま Enter: ")
     except EOFError:
         answer = ""
-    if answer.strip().lower() in ("y", "y"):
+    if answer.strip().lower() in ("y", "ｙ"):
         print("設定を削除しました。" if delete_data() else f"一部を削除できませんでした: {config.DATA_DIR}")
     else:
         print("設定は残しました。")
