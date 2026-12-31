@@ -6,12 +6,14 @@ ENDING_PROB = 0.15  # 語尾を付ける確率
 
 SERIOUS_CLOSINGS = ("以上です。", "ご確認ください。")  # 文にはつなげず、最後に別の文として足す
 ENDINGS = {
-    "frank": ("ってわけ!", "って感じ!"),
+    "frank": ("よー", "って感じ!"),
     "playful": ("ってわけよ!", "のだ!"),
 }
 # 語尾を付けない文の終わり(丁寧な文や、すでに語尾がある文)
 _NO_ENDING = ("よ", "ね", "か", "です", "ます", "でした", "ました", "ません", "でしょう", "ください")
-_BEFORE_NODA = tuple("たるくすつむうぐぶい")  # 「のだ」が自然につながる終わり方
+_PLAIN = tuple("たるくすつむうぐぶい")
+# 自然につながる文の終わりが決まっている語尾。「〜」はVOICEVOXが読まないので「ー」で伸ばす
+_ONLY_AFTER = {"のだ!": _PLAIN, "よー": _PLAIN + ("だ",)}
 
 _TONES = {
     "none": "",
@@ -28,7 +30,7 @@ def add_ending(sentence, style):
     body = sentence.rstrip("。")
     if not body or body.endswith(_NO_ENDING) or random.random() >= ENDING_PROB:
         return sentence
-    choices = [e for e in ENDINGS[style] if e != "のだ!" or body.endswith(_BEFORE_NODA)]
+    choices = [e for e in ENDINGS[style] if body.endswith(_ONLY_AFTER.get(e, ""))]
     return body + random.choice(choices)
 
 

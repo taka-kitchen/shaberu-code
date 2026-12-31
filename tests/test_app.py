@@ -234,6 +234,9 @@ class Styles(unittest.TestCase):
                     out = styles.add_ending("直した。", style)
                     self.assertIn(out, ["直した" + e for e in styles.ENDINGS[style]])
                     self.assertNotIn("のだ", styles.add_ending("完成だ。", style))
+            frank = lambda t: {styles.add_ending(t, "frank") for _ in range(60)}
+            self.assertEqual(frank("完成だ。"), {"完成だよー", "完成だって感じ!"})
+            self.assertEqual(frank("作業完了。"), {"作業完了って感じ!"})  # 「完了よー」とは言わない
             self.assertEqual(styles.add_endings(["直した。"], "none"), ["直した。"])
             out = styles.add_endings(["直しました。", "問題ありません。"], "serious")
             self.assertEqual(out[:2], ["直しました。", "問題ありません。"])
