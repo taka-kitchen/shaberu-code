@@ -15,7 +15,7 @@ Claude Code の返答や許可待ちを、[VOICEVOX](https://voicevox.hiroshiba.
 |---|---|
 | Windows 11 | Windows 11 で動作確認しています |
 | [Claude Code](https://code.claude.com/docs/en/setup)(単体版) | `claude` コマンドが使えること。2.1.139 以降(動作確認は 2.1.322) |
-| [VOICEVOX](https://voicevox.hiroshiba.jp/) | 入れたら一度起動して、音声合成エンジンのインストールまで済ませてください |
+| [VOICEVOX](https://voicevox.hiroshiba.jp/) | 入れたら一度だけ起動して、画面の案内どおりに音声合成エンジンをインストールしてください([公式の使い方](https://voicevox.hiroshiba.jp/how_to_use/))。その後は起動しておかなくても、必要なときにこのツールがエンジンだけを裏で起動します |
 
 Python は zip に入っているので、別に入れる必要はありません。
 
