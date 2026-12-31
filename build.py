@@ -12,8 +12,8 @@ import urllib.request
 import zipfile
 
 VERSION = "1.0"
-PY_URL = "https://www.python.org/ftp/python/3.13.11/python-3.13.11-embed-amd64.zip"
-PY_SHA256 = "1ec066fb61ba5e8c73e29e048cd07c26850f74585e3a116005135b31b8004890"
+PY_URL = "https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip"
+PY_SHA256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(HERE, "build")
